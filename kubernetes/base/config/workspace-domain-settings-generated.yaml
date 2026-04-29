@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: workspace-config
+  namespace: workspace-system
+data:
+  domain: "turiz.space"
+  parent-domain: "turiz.space"
+  workspace-domain: "workspaces.turiz.space"
+  aws-account-id: "659092511241"

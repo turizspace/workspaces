@@ -1332,9 +1332,685 @@ data:
                 'unknown': 'bg-gray-100 text-gray-800'
             };
             
+<<<<<<< Updated upstream
             const color = stateColors[state] || stateColors.unknown;
             return `<span class="text-xs px-2 py-1 rounded-full ${color}">${state}</span>`;
         }
+=======
+            // Function to stop a workspace (updated with auth)
+            async function stopWorkspace(id) {
+                if (!confirm('Stop this workspace?')) return;
+                
+                try {
+                    const response = await authenticatedFetch(`${API_BASE_URL}/workspaces/${id}/stop`, {
+                        method: 'POST'
+                    });
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        alert(data.message || 'Workspace stopping');
+                        loadWorkspaces();
+                    } else {
+                        const data = await response.json();
+                        alert(`Error: ${data.error || 'Failed to stop workspace'}`);
+                    }
+                } catch (error) {
+                    console.error('Error stopping workspace:', error);
+                    if (error.message !== 'Authentication required') {
+                        alert('Failed to stop workspace. Please try again later.');
+                    }
+                }
+            }
+            
+            // Function to delete a workspace (updated with auth)
+            async function deleteWorkspace(id) {
+                if (!confirm('Are you sure you want to delete this workspace? This action cannot be undone.')) {
+                    return;
+                }
+                
+                try {
+                    const response = await authenticatedFetch(`${API_BASE_URL}/workspaces/${id}/delete`, {
+                        method: 'DELETE'
+                    });
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        alert(data.message || 'Workspace deleted');
+                        loadWorkspaces();
+                    } else {
+                        const data = await response.json();
+                        alert(`Error: ${data.error || 'Failed to delete workspace'}`);
+                    }
+                } catch (error) {
+                    console.error('Error deleting workspace:', error);
+                    if (error.message !== 'Authentication required') {
+                        alert('Failed to delete workspace. Please try again later.');
+                    }
+                }
+            }
+            
+            // Add delete pool function
+            async function deletePool(poolName) {
+                if (!confirm('Are you sure you want to delete this pool? This action cannot be undone.')) {
+                    return;
+                }
+                
+                try {
+                    const response = await authenticatedFetch(`${API_BASE_URL}/pools/${poolName}`, {
+                        method: 'DELETE'
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        alert('Pool deleted successfully');
+                        loadPools();  // Refresh the pools list
+                    } else {
+                        alert(`Error: ${data.error || 'Failed to delete pool'}`);
+                    }
+                } catch (error) {
+                    console.error('Error deleting pool:', error);
+                    if (error.message !== 'Authentication required') {
+                        alert('Failed to delete pool. Please try again later.');
+                    }
+                }
+            }
+
+            // Helper function to get a state badge
+            function getStateBadge(state) {
+                const stateColors = {
+                    'running': 'bg-green-100 text-green-800',
+                    'pending': 'bg-yellow-100 text-yellow-800',
+                    'terminating': 'bg-orange-100 text-orange-800',
+                    'failed': 'bg-red-100 text-red-800',
+                    'unknown': 'bg-gray-100 text-gray-800'
+                };
+                
+                const color = stateColors[state] || stateColors.unknown;
+                return `<span class="text-xs px-2 py-1 rounded-full ${color}">${state}</span>`;
+            }
+
+            // Pool Management Functions
+            function setupPoolManagement() {
+                const createPoolForm = document.getElementById('createPoolForm');
+                const editPoolForm = document.getElementById('editPoolForm');
+                
+                if (createPoolForm) {
+                    createPoolForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        handleCreatePool(e);
+                        return false;
+                    });
+                }
+                
+                if (editPoolForm) {
+                    editPoolForm.addEventListener('submit', handleEditPool);
+                }
+                
+                loadPools();
+            }
+
+            async function loadPools() {
+                try {
+                    const response = await authenticatedFetch(`${API_BASE_URL}/pools`);
+                    const data = await response.json();
+                    const poolsList = document.getElementById('poolsList');
+                    if (data.pools && data.pools.length > 0) {
+                        poolsList.innerHTML = '';
+                        data.pools.forEach(pool => {
+                            const poolEl = document.createElement('div');
+                            poolEl.className = 'border border-gray-200 rounded-md p-4 mb-4';
+                            const healthBadge = pool.is_healthy 
+                                ? '<span class="text-xs px-2 py-1 rounded-full bg-green-100 text-green-800">Healthy</span>'
+                                : '<span class="text-xs px-2 py-1 rounded-full bg-red-100 text-red-800">Unhealthy</span>';
+                            const statusMessage = pool.status_message || 'No status message available';
+                            const currentVMs = pool.workspace_count || 0;
+                            const targetVMs = pool.minimum_vms || 0;
+                            const vmStatusColor = currentVMs >= targetVMs ? 'text-green-600' : 'text-yellow-600';
+                            poolEl.innerHTML = `
+                                <div class="flex justify-between items-start">
+                                    <div class="flex-grow">
+                                        <div class="flex items-center space-x-2 mb-2">
+                                            <h3 class="text-xl font-semibold">${pool.name}</h3>
+                                            ${healthBadge}
+                                        </div>
+                                        <div class="bg-gray-50 p-3 rounded-md mb-3">
+                                            <p class="text-sm">
+                                                <span class="font-medium">Repository:</span> 
+                                                ${pool.repo_name}
+                                            </p>
+                                            <p class="text-sm">
+                                                <span class="font-medium">Branch:</span> 
+                                                ${pool.branch_name || 'default'}
+                                            </p>
+                                            <p class="text-sm mt-2">
+                                                <span class="font-medium">Status:</span> 
+                                                <span class="text-gray-600">${statusMessage}</span>
+                                            </p>
+                                        </div>
+                                        <div class="grid grid-cols-3 gap-4 mb-3">
+                                            <div class="bg-white p-3 rounded-lg shadow-sm border">
+                                                <h4 class="text-sm font-medium text-gray-500">Current VMs</h4>
+                                                <p class="text-2xl font-bold ${vmStatusColor}">${currentVMs}</p>
+                                            </div>
+                                            <div class="bg-white p-3 rounded-lg shadow-sm border">
+                                                <h4 class="text-sm font-medium text-gray-500">Target VMs</h4>
+                                                <p class="text-2xl font-bold text-blue-600">${targetVMs}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex flex-col space-y-2">
+                                        <button onclick="editPool('${pool.name}')" 
+                                            class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded-md text-sm transition duration-200">
+                                            Edit
+                                        </button>
+                                        <button onclick="deletePool('${pool.name}')" 
+                                            class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-md text-sm transition duration-200">
+                                            Delete
+                                        </button>
+                                        <button onclick="showPoolContent('${pool.name}')" 
+                                            class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded-md text-sm transition duration-200">
+                                            View VMs
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                            poolsList.appendChild(poolEl);
+                        });
+                    } else {
+                        poolsList.innerHTML = '<p class="text-gray-500">No pools found. Create one to get started.</p>';
+                    }
+                } catch (error) {
+                    console.error('Error loading pools:', error);
+                    if (error.message !== 'Authentication required') {
+                        document.getElementById('poolsList').innerHTML = 
+                            '<p class="text-red-500">Failed to load pools. Please try again later.</p>';
+                    }
+                }
+            }
+
+            async function usePoolVMs(poolName) {
+                try {
+                    // Get all VMs in the pool (both available and in-use)
+                    const response = await authenticatedFetch(`${API_BASE_URL}/pools/${encodeURIComponent(poolName)}/workspaces`);
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch VMs: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    if (!data || !data.workspaces) {
+                        throw new Error('Invalid response format');
+                    }
+                    
+                    // Process the VMs to ensure proper ID handling
+                    data.workspaces = data.workspaces.map(vm => ({
+                        ...vm,
+                        effective_id: vm.workspace_id || vm.id || vm.name,
+                        status: vm.status || (vm.in_use ? 'In Use' : 'Available')
+                    }));
+                    
+                    if (data.workspaces.length === 0) {
+                        alert('No VMs found in this pool.');
+                        return;
+                    }
+
+                    // Count available and in-use VMs
+                    const availableVMs = data.workspaces.filter(vm => !vm.in_use).length;
+                    const inUseVMs = data.workspaces.filter(vm => vm.in_use).length;
+                    
+                    // Update the pool information with the VM counts
+                    return {
+                        availableVMs,
+                        inUseVMs,
+                        totalVMs: data.workspaces.length,
+                        workspaces: data.workspaces
+                    };
+                } catch (error) {
+                    console.error('Error fetching pool VMs:', error);
+                    throw error;
+                }
+            }
+
+
+            // Add handle create pool function
+            async function handleCreatePool(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                
+                const poolName = document.getElementById('poolName').value.trim();
+                if (!poolName) {
+                    alert('Pool name is required');
+                    return;
+                }
+                
+                const poolData = {
+                    name: poolName,
+                    minimum_vms: parseInt(document.getElementById('minimumVMs').value, 10),
+                    repo_name: document.getElementById('repoName').value.trim(),
+                    branch_name: document.getElementById('branchName').value.trim() || null,
+                    github_pat: document.getElementById('poolGithubPat').value.trim() || null
+                };
+
+                const statusEl = document.getElementById('createPoolStatus');
+                statusEl.className = 'mt-4 p-4 bg-yellow-100 text-yellow-800 rounded-md';
+                statusEl.innerHTML = 'Creating pool...';
+                statusEl.classList.remove('hidden');
+
+                try {
+                    // First check if a pool with this name exists
+                    const checkResponse = await authenticatedFetch(`${API_BASE_URL}/pools/${encodeURIComponent(poolName)}`);
+                    if (checkResponse.ok) {
+                        statusEl.className = 'mt-4 p-4 bg-yellow-100 text-yellow-800 rounded-md';
+                        statusEl.innerHTML = `A pool with the name "${poolName}" already exists. Please choose a different name.`;
+                        return;
+                    }
+
+                    const response = await authenticatedFetch(`${API_BASE_URL}/pools`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(poolData)
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        statusEl.className = 'mt-4 p-4 bg-green-100 text-green-800 rounded-md';
+                        statusEl.innerHTML = 'Pool created successfully!';
+                        
+                        // Reset the form
+                        document.getElementById('createPoolForm').reset();
+                        
+                        // Reload the pools list
+                        loadPools();
+                    } else {
+                        statusEl.className = 'mt-4 p-4 bg-red-100 text-red-800 rounded-md';
+                        const errorMessage = data.error === 'Pool already exists' 
+                            ? `A pool with the name "${poolName}" already exists. Please choose a different name.`
+                            : data.error || 'Failed to create pool';
+                        statusEl.innerHTML = `Error: ${errorMessage}`;
+                    }
+                } catch (error) {
+                    console.error('Error creating pool:', error);
+                    if (error.message !== 'Authentication required') {
+                        statusEl.className = 'mt-4 p-4 bg-red-100 text-red-800 rounded-md';
+                        statusEl.innerHTML = 'Failed to create pool. Please try again later.';
+                    }
+                }
+            }
+
+            async function editPool(poolName) {
+                try {
+                    const response = await authenticatedFetch(`${API_BASE_URL}/pools/${poolName}`);
+                    const pool = await response.json();
+                    
+                    // Populate the edit form
+                    document.getElementById('editPoolOriginalName').value = pool.name;
+                    document.getElementById('editPoolName').value = pool.name;
+                    document.getElementById('editMinimumVMs').value = pool.minimum_vms;
+                    document.getElementById('editRepoName').value = pool.repo_name;
+                    document.getElementById('editBranchName').value = pool.branch_name || '';
+                    // Don't populate the GitHub PAT - it will only be updated if a new one is provided
+                    
+                    // Show the edit modal
+                    document.getElementById('editPoolModal').classList.remove('hidden');
+                } catch (error) {
+                    console.error('Error fetching pool details:', error);
+                    alert('Failed to load pool details. Please try again.');
+                }
+            }
+
+            function closeEditPoolModal() {
+                document.getElementById('editPoolModal').classList.add('hidden');
+                document.getElementById('editPoolForm').reset();
+            }
+
+            // Update setupPoolManagement to include edit form handler
+            function setupPoolManagement() {
+                const createPoolForm = document.getElementById('createPoolForm');
+                const editPoolForm = document.getElementById('editPoolForm');
+                
+                createPoolForm.addEventListener('submit', handleCreatePool);
+                editPoolForm.addEventListener('submit', handleEditPool);
+                
+                loadPools();
+            }
+
+            async function handleEditPool(e) {
+                e.preventDefault();
+                
+                const originalName = document.getElementById('editPoolOriginalName').value;
+                const minVMs = parseInt(document.getElementById('editMinimumVMs').value, 10);
+                if (isNaN(minVMs) || minVMs < 1) {
+                    alert('Minimum VMs must be a positive number');
+                    return;
+                }
+                
+                const poolData = {
+                    name: document.getElementById('editPoolName').value.trim(),
+                    minimum_vms: minVMs,
+                    repo_name: document.getElementById('editRepoName').value.trim(),
+                    branch_name: document.getElementById('editBranchName').value.trim() || null
+                };
+
+                // Only include github_pat if a new one is provided
+                const newPat = document.getElementById('editPoolGithubPat').value.trim();
+                if (newPat) {
+                    poolData.github_pat = newPat;
+                }
+
+                try {
+                    const response = await authenticatedFetch(`${API_BASE_URL}/pools/${originalName}`, {
+                        method: 'PUT',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(poolData)
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        alert('Pool updated successfully');
+                        closeEditPoolModal();
+                        loadPools();
+                    } else {
+                        alert(`Error: ${data.error || 'Failed to update pool'}`);
+                    }
+                } catch (error) {
+                    console.error('Error updating pool:', error);
+                    if (error.message !== 'Authentication required') {
+                        alert('Failed to update pool. Please try again later.');
+                    }
+                }
+            }
+
+            // VM Management Functions
+            async function getAvailableVMs(poolName) {
+                try {
+                    const response = await authenticatedFetch(`${API_BASE_URL}/pools/${poolName}/available`);
+                    const data = await response.json();
+                    return data.workspaces || [];
+                } catch (error) {
+                    console.error('Error getting available VMs:', error);
+                    return [];
+                }
+            }
+
+            async function markVMAsUsed(poolName, workspaceId) {
+                try {
+                    // Disable the button and show loading state
+                    const button = document.querySelector(`button[onclick="markVMAsUsed('${poolName}', '${workspaceId}')"]`);
+                    if (button) {
+                        button.disabled = true;
+                        button.innerHTML = `
+                            <svg class="animate-spin -ml-1 mr-2 h-4 w-4 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            Marking as used...
+                        `;
+                    }
+
+                    const response = await authenticatedFetch(
+                        `${API_BASE_URL}/pools/${poolName}/workspaces/${workspaceId}/use`,
+                        {
+                            method: 'POST'
+                        }
+                    );
+                    const data = await response.json();
+                    if (response.ok) {
+                        // Update button to show success state temporarily
+                        if (button) {
+                            button.className = 'bg-green-500 text-white px-3 py-1 rounded-md text-sm transition duration-200';
+                            button.innerHTML = `
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                VM In Use
+                            `;
+                        }
+                        // Refresh the VM list view
+                        await usePoolVMs(poolName);
+                        // Also refresh the main pools view
+                        await loadPools();
+                        return true;
+                    } else {
+                        alert(`Error: ${data.error || 'Failed to mark VM as used'}`);
+                        return false;
+                    }
+                } catch (error) {
+                    console.error('Error marking VM as used:', error);
+                    alert('Failed to mark VM as used. Please try again.');
+                    return false;
+                }
+            }
+
+            async function releaseVM(poolName, workspaceId) {
+                try {
+                    // Disable the button and show loading state
+                    const button = document.querySelector(`button[onclick="releaseVM('${poolName}', '${workspaceId}')"]`);
+                    if (button) {
+                        button.disabled = true;
+                        button.className = 'bg-gray-400 text-white px-3 py-1 rounded-md text-sm transition duration-200';
+                        button.innerHTML = `
+                            <svg class="animate-spin -ml-1 mr-2 h-4 w-4 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            Releasing...
+                        `;
+                    }
+
+                    const response = await authenticatedFetch(
+                        `${API_BASE_URL}/pools/${poolName}/workspaces/${workspaceId}/release`,
+                        {
+                            method: 'POST'
+                        }
+                    );
+                    const data = await response.json();
+                    if (response.ok) {
+                        // Update button to show success state temporarily
+                        if (button) {
+                            button.className = 'bg-blue-500 text-white px-3 py-1 rounded-md text-sm transition duration-200';
+                            button.innerHTML = `
+                                <svg class="w-4 h-4 inline mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                                </svg>
+                                Released
+                            `;
+                        }
+                        // Refresh the VM list view
+                        await usePoolVMs(poolName);
+                        // Also refresh the main pools view
+                        await loadPools();
+                        return true;
+                    } else {
+                        alert(`Error: ${data.error || 'Failed to release VM'}`);
+                        return false;
+                    }
+                } catch (error) {
+                    console.error('Error releasing VM:', error);
+                    alert('Failed to release VM. Please try again.');
+                    return false;
+                }
+            }
+
+            // --- Inserted: Pool VMs Display and Interaction Functions ---
+            async function showPoolContent(poolName) {
+                document.getElementById('poolContent').classList.remove('hidden');
+                document.getElementById('currentPool').textContent = poolName;
+                try {
+                    const poolVMs = await usePoolVMs(poolName);
+                    if (!poolVMs) {
+                        document.getElementById('totalVMs').textContent = '0';
+                        document.getElementById('availableVMs').textContent = '0';
+                        document.getElementById('inUseVMs').textContent = '0';
+                        document.querySelector('#vmsTable tbody').innerHTML = '<tr><td colspan="6" class="text-center py-4 text-gray-500">No VMs found in this pool.</td></tr>';
+                        return;
+                    }
+                    document.getElementById('totalVMs').textContent = poolVMs.totalVMs;
+                    document.getElementById('availableVMs').textContent = poolVMs.availableVMs;
+                    document.getElementById('inUseVMs').textContent = poolVMs.inUseVMs;
+                    const tbody = document.querySelector('#vmsTable tbody');
+                    tbody.innerHTML = '';
+                    poolVMs.workspaces.forEach(vm => {
+                        console.log('VM DATA:', vm); // Debug: log VM object
+                        const accessUrl = vm.fqdn;
+                        const password = vm.password;
+                        const statusClass = vm.status === 'running' ? 'text-green-600' : 
+                                        vm.status === 'pending' ? 'text-yellow-600' : 
+                                        vm.status === 'failed' ? 'text-red-600' : 'text-gray-600';
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${vm.effective_id}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm ${statusClass} font-medium">${vm.status}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">${vm.ready_replicas || '-'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                ${accessUrl ? 
+                                    `<div class="space-y-2">
+                                        <div>
+                                            <a href="${accessUrl}" target="_blank" class="text-blue-500 hover:underline flex items-center">
+                                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                                                </svg>
+                                                ${vm.fqdn}
+                                            </a>
+                                        </div>
+                                        ${password ? 
+                                            `<div class="flex items-center space-x-2">
+                                                <span class="text-xs text-gray-500">Password:</span>
+                                                <code class="text-xs bg-gray-100 px-2 py-1 rounded font-mono">${password}</code>
+                                             </div>` 
+                                            : ''
+                                        }
+                                    </div>` 
+                                    : '-'
+                                }
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">${vm.last_used ? new Date(vm.last_used).toLocaleString() : '-'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                ${!vm.in_use
+                                    ? `<button onclick="markVMAsUsed('${poolName}','${vm.effective_id}')" class="bg-green-500 text-white px-3 py-1 rounded-md text-xs hover:bg-green-600 flex items-center mr-2">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/>
+                                        </svg>
+                                        Use VM
+                                      </button>`
+                                    : `<button onclick="releaseVM('${poolName}','${vm.effective_id}')" class="bg-yellow-500 text-white px-3 py-1 rounded-md text-xs hover:bg-yellow-600 flex items-center mr-2">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/>
+                                        </svg>
+                                        Release
+                                      </button>`
+                                }
+                                <button onclick="deleteVM('${poolName}','${vm.effective_id}')" class="bg-red-500 text-white px-3 py-1 rounded-md text-xs hover:bg-red-600 flex items-center">
+                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                    </svg>
+                                    Delete
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                } catch (err) {
+                    alert('Failed to load VMs for this pool.');
+                }
+            }
+
+            async function deleteVM(poolName, workspaceId) {
+                if (!confirm('Are you sure you want to delete this VM? This action cannot be undone.')) {
+                    return;
+                }
+                
+                try {
+                    // Disable the button and show loading state
+                    const button = document.querySelector(`button[onclick="deleteVM('${poolName}', '${workspaceId}')"]`);
+                    if (button) {
+                        button.disabled = true;
+                        button.innerHTML = `
+                            <svg class="animate-spin -ml-1 mr-2 h-4 w-4 inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            Deleting...
+                        `;
+                    }
+
+                    const response = await authenticatedFetch(
+                        `${API_BASE_URL}/pools/${poolName}/workspaces/${workspaceId}`,
+                        {
+                            method: 'DELETE'
+                        }
+                    );
+
+                    let errorMessage = 'Failed to delete VM';
+                    try {
+                        // Try to parse JSON response if available
+                        const data = await response.text();
+                        if (data) {
+                            try {
+                                const jsonData = JSON.parse(data);
+                                if (jsonData.error) {
+                                    errorMessage = jsonData.error;
+                                }
+                            } catch (parseError) {
+                                // If JSON parsing fails, use the raw response text if it exists
+                                errorMessage = data || errorMessage;
+                            }
+                        }
+                    } catch (responseError) {
+                        console.error('Error reading response:', responseError);
+                    }
+
+                    if (response.ok) {
+                        // Re-enable the button with success state
+                        if (button) {
+                            button.disabled = false;
+                            button.innerHTML = `
+                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                </svg>
+                                Delete
+                            `;
+                        }
+                        // Refresh the VM list view
+                        await showPoolContent(poolName);
+                        // Also refresh the main pools view to update counts
+                        await loadPools();
+                    } else {
+                        if (button) {
+                            button.disabled = false;
+                        }
+                        alert(`Error: ${errorMessage}`);
+                    }
+                } catch (error) {
+                    console.error('Error deleting VM:', error);
+                    // Re-enable the button on error
+                    const button = document.querySelector(`button[onclick="deleteVM('${poolName}', '${workspaceId}')"]`);
+                    if (button) {
+                        button.disabled = false;
+                        button.innerHTML = `
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                            </svg>
+                            Delete
+                        `;
+                    }
+                    alert('Failed to delete VM. Please try again later.');
+                }
+            }
+
+            function closePoolContent() {
+                document.getElementById('poolContent').classList.add('hidden');
+            }
+            // --- END Pool VMs Display and Interaction Functions ---
+>>>>>>> Stashed changes
         </script>
     </body>
     </html>

@@ -1,0 +1,51 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: workspace-admin
+  namespace: workspace-system
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-dns01"
+    external-dns.alpha.kubernetes.io/hostname: "workspaces.turiz.space,*.workspaces.turiz.space"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - workspaces.turiz.space         # e.g. workspaces.turiz.space
+    - "*.workspaces.turiz.space"     # wildcard for all subdomains
+    secretName: workspace-domain-wildcard-tls
+  rules:
+  - host: workspaces.turiz.space
+    http:
+      paths:
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: workspace-controller
+            port:
+              number: 3000
+      - path: /pools
+        pathType: Prefix
+        backend:
+          service:
+            name: workspace-pool-ui
+            port:
+              number: 80
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: workspace-ui
+            port:
+              number: 80
+  - host: "*.workspaces.turiz.space"   # wildcard rule
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: workspace-ui
+            port:
+              number: 80
